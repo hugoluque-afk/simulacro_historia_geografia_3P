@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulacro de Examen: Historia y Geografía de Tacna</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            user-select: none; /* Prevent text selection during exam */
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .option-label {
+            transition: all 0.2s ease-in-out;
+        }
+
+        .option-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        input[type="radio"]:checked + div {
+            background-color: #eff6ff;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px #3b82f6;
+        }
+        
+        /* Custom Scrollbar for question navigator */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Fullscreen specific adjustments */
+        :fullscreen {
+            background-color: #f8fafc;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="text-slate-800 h-screen flex flex-col">
+
+    <div id="intro-screen" class="flex-1 flex items-center justify-center p-4">
+        <div class="glass-panel max-w-2xl w-full rounded-2xl p-8 text-center space-y-6">
+            <div class="inline-block p-4 bg-red-100 text-red-600 rounded-full mb-2">
+                <i class="fas fa-landmark text-4xl"></i>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800">Historia y Geografía de Tacna</h1>
+            <p class="text-lg text-slate-600">Categoría "B" 3° - 4° (Primaria)<br>IV Concurso Regional "Para amar y defender a Tacna, debemos conocerla"</p>
+            
+            <div class="bg-blue-50 text-blue-800 p-4 rounded-lg text-left text-sm md:text-base space-y-2">
+                <h3 class="font-bold border-b border-blue-200 pb-2 mb-2"><i class="fas fa-info-circle mr-2"></i>Instrucciones del Examen:</h3>
+                <ul class="list-disc list-inside space-y-1 ml-2">
+                    <li>Contiene <strong>80 preguntas</strong> extraídas del balotario oficial.</li>
+                    <li>El examen se abrirá en <strong>pantalla completa</strong> automáticamente.</li>
+                    <li>Tendrás un <strong>reloj flotante</strong> para medir tu tiempo.</li>
+                    <li>Puedes usar el botón de <strong>"Pista"</strong> si necesitas ayuda.</li>
+                    <li>La nota se calculará al final (Sistema Vigesimal 0-20).</li>
+                </ul>
+            </div>
+            
+            <button onclick="startExam()" class="w-full md:w-auto px-8 py-4 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-lg transition-transform hover:scale-105 active:scale-95 text-lg flex items-center justify-center mx-auto gap-3">
+                <i class="fas fa-play"></i> Comenzar Simulacro
+            </button>
+        </div>
+    </div>
+
+    <div id="exam-screen" class="hidden flex-1 flex flex-col h-full">
+        
+        <!-- Floating Timer -->
+        <div id="floating-timer" class="fixed top-4 right-4 md:top-6 md:right-8 bg-slate-800 text-white px-5 py-2 rounded-full shadow-2xl font-mono text-xl z-50 flex items-center gap-3 border-2 border-slate-700">
+            <i class="fas fa-stopwatch text-red-400"></i>
+            <span id="time-display">00:00:00</span>
+        </div>
+
+        <!-- Top Progress Bar -->
+        <div class="w-full bg-white shadow-sm p-4 sticky top-0 z-40 flex items-center justify-between border-b border-slate-200">
+            <div class="font-bold text-slate-700 flex items-center gap-2">
+                <i class="fas fa-clipboard-list text-blue-500"></i>
+                <span>Pregunta <span id="current-q-num" class="text-blue-600 text-lg">1</span> de 80</span>
+            </div>
+            <div class="w-1/2 bg-slate-200 rounded-full h-2.5">
+                <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <button onclick="confirmSubmit()" class="px-4 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg font-semibold shadow text-sm transition-colors">
+                Finalizar
+            </button>
+        </div>
+
+        <!-- Main Content Area (Question + Sidebar) -->
+        <div class="flex-1 flex flex-col md:flex-row overflow-hidden max-w-7xl mx-auto w-full p-4 gap-6">
+            
+            <!-- Question Area -->
+            <div class="flex-1 overflow-y-auto custom-scrollbar pb-20 md:pb-4 pr-2">
+                <div class="glass-panel rounded-2xl p-6 md:p-10 fade-in" id="question-container">
+                    <h2 id="question-text" class="text-xl md:text-2xl font-bold text-slate-800 mb-6 leading-relaxed">
+                        <!-- Question text will be injected here -->
+                    </h2>
+                    
+                    <div id="options-container" class="space-y-4">
+                        <!-- Options will be injected here -->
+                    </div>
+
+                    <!-- Hint Section -->
+                    <div class="mt-8 pt-6 border-t border-slate-200">
+                        <button onclick="toggleHint()" class="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-2 transition-colors">
+                            <i class="fas fa-lightbulb text-yellow-500"></i> Ver pista
+                        </button>
+                        <div id="hint-text" class="hidden mt-3 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-slate-700 text-sm md:text-base italic">
+                            <!-- Hint will be injected here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation Buttons -->
+                <div class="flex justify-between mt-6">
+                    <button id="btn-prev" onclick="changeQuestion(-1)" class="px-6 py-3 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fas fa-chevron-left"></i> Anterior
+                    </button>
+                    <button id="btn-next" onclick="changeQuestion(1)" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-colors flex items-center gap-2">
+                        Siguiente <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sidebar Navigator (Desktop) / Bottom Drawer (Mobile implied by layout) -->
+            <div class="w-full md:w-64 lg:w-80 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-64 md:h-full">
+                <div class="p-4 bg-slate-50 border-b border-slate-200 rounded-t-2xl">
+                    <h3 class="font-bold text-slate-700 text-center"><i class="fas fa-th mr-2"></i>Navegador</h3>
+                </div>
+                <div class="p-4 flex-1 overflow-y-auto custom-scrollbar">
+                    <div id="question-grid" class="grid grid-cols-5 md:grid-cols-4 lg:grid-cols-5 gap-2">
+                        <!-- Grid buttons injected here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="results-screen" class="hidden flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8">
+        <div class="max-w-4xl mx-auto space-y-8">
+            <div class="glass-panel rounded-3xl p-8 text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-2 bg-blue-600"></div>
+                <h1 class="text-3xl md:text-4xl font-bold text-slate-800 mb-2">¡Examen Finalizado!</h1>
+                <p class="text-slate-500 mb-8">Aquí tienes el resumen de tu desempeño</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-blue-50 p-6 rounded-2xl border border-blue-100">
+                        <i class="fas fa-star text-3xl text-blue-500 mb-2"></i>
+                        <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider">Nota (0-20)</h3>
+                        <p id="result-grade" class="text-4xl font-black text-blue-700 mt-1">15</p>
+                    </div>
+                    <div class="bg-green-50 p-6 rounded-2xl border border-green-100">
+                        <i class="fas fa-check-circle text-3xl text-green-500 mb-2"></i>
+                        <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider">Aciertos</h3>
+                        <p id="result-correct" class="text-4xl font-black text-green-700 mt-1">60/80</p>
+                    </div>
+                    <div class="bg-purple-50 p-6 rounded-2xl border border-purple-100">
+                        <i class="fas fa-stopwatch text-3xl text-purple-500 mb-2"></i>
+                        <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wider">Tiempo</h3>
+                        <p id="result-time" class="text-4xl font-black text-purple-700 mt-1">12:34</p>
+                    </div>
+                </div>
+
+                <button onclick="location.reload()" class="px-8 py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow transition-colors inline-flex items-center gap-2">
+                    <i class="fas fa-redo"></i> Volver a intentar
+                </button>
+            </div>
+
+            <div class="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-slate-200">
+                <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-4"><i class="fas fa-list-check mr-2 text-blue-500"></i>Revisión de Respuestas</h2>
+                <div id="review-container" class="space-y-4">
+                    <!-- Detailed review will be injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Generating the full 80 questions database based on the PDF.
+        // Distractors are generated to match the context of the region and history.
+        const examData = [
+            { id: 1, q: "¿Qué nombre le pusieron los primeros pobladores al valle del Caplina?", a: "Takana o Taccana", options: ["Sama o Samana", "Takana o Taccana", "Locumba", "Arica o Ariqa"], hint: "Empieza con la misma letra que la ciudad actual." },
+            { id: 2, q: "¿De qué lugar procedieron los primeros pobladores del valle del Caplina?", a: "De la Meseta del Collao", options: ["De la Costa Central", "De la Selva Amazónica", "De la Meseta del Collao", "De los Andes Ecuatoriales"], hint: "Llegaron desde una zona muy alta donde se encuentra el Lago Titicaca." },
+            { id: 3, q: "Manuel Calderón de la Barca es considerado como el primer alcalde de Tacna, él participó en uno de los más importantes hechos de la historia de Tacna:", a: "La rebelión de Enrique Paillardelli en 1813", options: ["La Batalla del Alto de la Alianza en 1880", "La firma del Tratado de Ancón", "La rebelión de Enrique Paillardelli en 1813", "La reincorporación de Tacna en 1929"], hint: "Ocurrió antes de la independencia del Perú, en 1813." },
+            { id: 4, q: "¿Qué presidente le otorgó a Tacna, el título de 'Heroica Ciudad'?", a: "José de la Mar", options: ["Ramón Castilla", "José de la Mar", "Augusto B. Leguía", "Manuel A. Odría"], hint: "Gobernó el Perú entre 1827 y 1829." },
+            { id: 5, q: "¿Quién dio el primer grito de libertad en Tacna?", a: "Francisco Antonio de Zela", options: ["Francisco Antonio de Zela", "Enrique Paillardelli", "Gregorio Albarracín", "José Joaquín Inclán"], hint: "Se levantó en armas el 20 de junio de 1811." },
+            { id: 6, q: "¿En qué fecha se inicia la Etapa del Cautiverio?", a: "El 26 de mayo de 1880", options: ["El 28 de agosto de 1929", "El 26 de mayo de 1880", "El 7 de junio de 1880", "El 1 de septiembre de 1925"], hint: "Coincide con el día de la Batalla del Alto de la Alianza." },
+            { id: 7, q: "¿Cuánto tiempo duró el Cautiverio?", a: "49 años, tres meses y un día", options: ["50 años exactos", "45 años y dos meses", "49 años, tres meses y un día", "39 años y medio"], hint: "Casi 50 años, faltando unos meses." },
+            { id: 8, q: "Nombre de la antigua iglesia clausurada y destruida durante la ocupación chilena:", a: "Iglesia de San Ramón", options: ["Catedral de Tacna", "Iglesia del Espíritu Santo", "Iglesia de San Ramón", "Parroquia San Pedro"], hint: "Lleva el nombre de un santo cuyo día se celebra a fines de agosto." },
+            { id: 9, q: "¿En qué año se realizó la entrega de Tarata al Perú?", a: "El 01 de setiembre de 1925", options: ["El 28 de agosto de 1929", "El 01 de setiembre de 1925", "El 26 de mayo de 1880", "El 15 de julio de 1920"], hint: "Ocurrió 4 años antes de la reincorporación de Tacna." },
+            { id: 10, q: "¿Cómo se llamaban los diarios patriotas en el período de la Chilenización?", a: "'El Tacora' y 'La Voz del Sur'", options: ["'El Mensajero' y 'El Cautivo'", "'El Tacora' y 'La Voz del Sur'", "'La Esperanza' y 'El Caplina'", "'El Peruano' y 'La Región'"], hint: "Uno lleva el nombre de un volcán fronterizo y el otro hace referencia a la ubicación geográfica." },
+            { id: 11, q: "¿En qué momento de la historia de Tacna, la mujer tacneña demostró su mayor heroicidad?", a: "En los tiempos del Cautiverio", options: ["Durante la Guerra de la Independencia", "En la Batalla de Arica", "En los tiempos del Cautiverio", "En la época Incaica"], hint: "Fue durante los casi 50 años de ocupación extranjera." },
+            { id: 12, q: "¿Cuál fue la labor específica que cumplió Cristina Vildoso en el período plebiscitario?", a: "Distribuir el periódico 'LA VOZ DEL SUR'", options: ["Esconder armas para los patriotas", "Enseñar en escuelas clandestinas", "Distribuir el periódico 'LA VOZ DEL SUR'", "Cuidar a los heridos del Alto de la Alianza"], hint: "Ayudaba a difundir noticias patriotas impresas." },
+            { id: 13, q: "Durante el cautiverio de Tacna, ¿a quién se le marcaba con una cruz negra?", a: "A todos los peruanos patriotas residentes en Tacna", options: ["A los chilenos residentes", "A los soldados traidores", "A todos los peruanos patriotas residentes en Tacna", "A los extranjeros europeos"], hint: "Era una forma de intimidación a los que mantenían su amor por el Perú." },
+            { id: 14, q: "¿Qué nombre llevó el primer periódico de Tacna que apareció en 1840?", a: "El Mensajero de Tacna", options: ["El Caplina", "El Mensajero de Tacna", "La Voz Heroica", "El Correo del Sur"], hint: "Su nombre indica que trae 'mensajes' o noticias." },
+            { id: 15, q: "¿Quién fue el cantor del Cautiverio?", a: "Federico Barreto Bustíos", options: ["Jorge Basadre", "Francisco de Paula Gonzales Vigil", "Federico Barreto Bustíos", "Manuel A. Odría"], hint: "Famoso poeta tacneño, autor de 'Más allá de la muerte'." },
+            { id: 16, q: "¿Dónde se inicia la Procesión de la Bandera?", a: "Desde la Plaza 28 de agosto", options: ["Desde el Paseo Cívico", "Desde el Arco Parabólico", "Desde la Plaza 28 de agosto", "Desde la Catedral de Tacna"], hint: "Allí se alza el monumento a la Mujer Tacneña." },
+            { id: 17, q: "De la historia prehispánica del departamento de Tacna, los más importantes vestigios arqueológicos, corresponden a:", a: "Las Cuevas de Toquepala y los Petroglifos de Miculla", options: ["Las Líneas de Nazca y Paracas", "Las Cuevas de Toquepala y los Petroglifos de Miculla", "Machu Picchu y Sacsayhuamán", "Complejo de Chan Chan"], hint: "Uno tiene pinturas rupestres y el otro piedras grabadas en Pachía." },
+            { id: 18, q: "¿En qué lugar se reunieron los delegados de Perú y Chile a fin de realizar el acto de entrega de Tacna?", a: "La Casa Jurídica", options: ["La Catedral de Tacna", "El Teatro Municipal", "La Casa Zela", "La Casa Jurídica"], hint: "Es un recinto histórico ubicado en el centro de Tacna, relacionado con las leyes." },
+            { id: 19, q: "¿Qué día y en qué hora se produjo la entrega de Tacna al Perú?", a: "El 28 de agosto de 1929, a las 2:00 p.m.", options: ["El 28 de agosto de 1929, a las 12:00 p.m.", "El 28 de agosto de 1929, a las 2:00 p.m.", "El 26 de mayo de 1929, a las 10:00 a.m.", "El 01 de setiembre de 1929, a las 3:00 p.m."], hint: "Ocurrió justo después de la hora del almuerzo." },
+            { id: 20, q: "¿Qué presidente gobernó el Perú durante la Reincorporación de Tacna?", a: "Augusto Bernardino Leguía y Salcedo", options: ["Nicolás de Piérola", "Augusto Bernardino Leguía y Salcedo", "Ramón Castilla", "Manuel Prado Ugarteche"], hint: "Fue el presidente del 'Oncenio'." },
+            { id: 21, q: "¿A quién se le conoce como el benefactor de Tacna?", a: "Al General Manuel A. Odría Amoretti", options: ["A Jorge Basadre", "Al General Manuel A. Odría Amoretti", "A José de la Mar", "A Gregorio Albarracín"], hint: "Presidente del Perú (1948-1956) que realizó grandes obras en la ciudad." },
+            { id: 22, q: "¿Quién fue el primer alcalde de la ciudad de Tacna?", a: "Manuel Calderón de la Barca", options: ["Francisco Antonio de Zela", "Gregorio Albarracín", "Manuel Calderón de la Barca", "Jorge Basadre"], hint: "Participó en la rebelión de Paillardelli en 1813." },
+            { id: 23, q: "Autor de la letra y autor de la música del Himno a Tacna:", a: "Letra: Víctor Ballón Angulo / Música: Alberto Díaz Robles", options: ["Letra: Federico Barreto / Música: José Santos Chocano", "Letra: Víctor Ballón Angulo / Música: Alberto Díaz Robles", "Letra: Jorge Basadre / Música: Alomía Robles", "Letra: Francisco Zela / Música: Enrique Paillardelli"], hint: "El autor de la letra se apellida Ballón Angulo." },
+            { id: 24, q: "¿Qué inscripción lleva el Escudo de Tacna?", a: "La Heroica Ciudad de San Pedro de Tacna", options: ["Tacna, Ciudad Heroica y Patriota", "La Muy Noble y Leal Ciudad de Tacna", "La Heroica Ciudad de San Pedro de Tacna", "Tacna, Cuna de la Libertad"], hint: "Menciona al santo patrono de la ciudad." },
+            { id: 25, q: "¿Cuál fue la procedencia de la Fuente Ornamental de Tacna?", a: "Bruselas - Bélgica", options: ["París - Francia", "Madrid - España", "Bruselas - Bélgica", "Roma - Italia"], hint: "Fue traída desde la capital belga." },
+            { id: 26, q: "¿Con qué firma extranjera se celebró el contrato para la construcción de la Catedral de Tacna?", a: "La firma francesa 'Alejandro Gustavo Eiffel'", options: ["La firma española 'Gaudí'", "La firma italiana 'Michelangelo'", "La firma francesa 'Alejandro Gustavo Eiffel'", "La firma inglesa 'Norman Foster'"], hint: "La misma firma que construyó la famosa torre de París." },
+            { id: 27, q: "¿En qué gobierno se celebró el contrato para la construcción de la Catedral de Tacna?", a: "José Balta y Montero", options: ["Ramón Castilla", "Manuel Pardo", "José Balta y Montero", "Augusto B. Leguía"], hint: "Gobernó el Perú entre 1868 y 1872." },
+            { id: 28, q: "¿Con qué apelativo se le conoce a Gregorio Albarracín?", a: "'EL CENTAURO DE LAS VILCAS'", options: ["'El Brujo de los Andes'", "'EL CENTAURO DE LAS VILCAS'", "'El Caballero de los Mares'", "'El Titán del Caplina'"], hint: "Hace referencia a un árbol típico de Tacna (Vilca) y a un ser mitológico." },
+            { id: 29, q: "La Virgen Patrona de Tacna es:", a: "La Virgen del Rosario", options: ["La Virgen de la Candelaria", "La Virgen del Carmen", "La Virgen del Rosario", "La Virgen de Chapi"], hint: "Su festividad principal se asocia con el rezo de los misterios marianos." },
+            { id: 30, q: "¿Quién fue el primer Obispo de la Diócesis de Tacna y Moquegua?", a: "Monseñor Carlos Alberto Arce Masías", options: ["Monseñor Hugo Garaycoa", "Monseñor Carlos Alberto Arce Masías", "Monseñor Juan Luis Cipriani", "Monseñor Marco Antonio Cortez"], hint: "Se apellida Arce Masías." },
+            { id: 31, q: "Ilustre hijo de Tacna, cuyas célebres palabras fueron: 'Yo debo acusar, yo acuso'", a: "Francisco de Paula Gonzales Vigil", options: ["Jorge Basadre Grohmann", "Federico Barreto", "Francisco de Paula Gonzales Vigil", "Francisco Antonio de Zela"], hint: "Fue un destacado sacerdote, pensador y político." },
+            { id: 32, q: "¿Quién fue Jorge Basadre Grohmann?", a: "El gran historiador de la República del Perú", options: ["El primer alcalde de Tacna", "El gran historiador de la República del Perú", "Un héroe de la Batalla del Alto de la Alianza", "El arquitecto de la Catedral"], hint: "Escribió la obra más completa sobre la historia republicana del país." },
+            { id: 33, q: "¿Qué monumento se levanta en la antigua alameda o Avenida Bolognesi de Tacna?", a: "El monumento a Cristóbal Colón", options: ["El monumento a Francisco Bolognesi", "El monumento a San Martín", "El monumento a Cristóbal Colón", "El monumento a la Mujer Tacneña"], hint: "Es el descubridor de América." },
+            { id: 34, q: "En la planicie de Saucini, ¿qué responde Gregorio Albarracín, cuando se le solicita que se rinda?", a: "'Un coronel peruano no se rinde jamás'", options: ["'Tengo deberes sagrados que cumplir'", "'Hasta quemar el último cartucho'", "'Un coronel peruano no se rinde jamás'", "'¡Viva el Perú!'"], hint: "Similar a la frase de Bolognesi, pero específica de su rango." },
+            { id: 35, q: "¿En qué distrito de la provincia de Tacna se encuentra el Complejo Arqueológico de Miculla?", a: "En el distrito de Pachía", options: ["En el distrito de Pocollay", "En el distrito de Pachía", "En el distrito de Calana", "En el distrito de Sama"], hint: "Es un distrito conocido por sus restaurantes de comida típica, pasando Calana." },
+            { id: 36, q: "¿Cuál es la etimología de la palabra Ticaco?", a: "Deriva de 'Tika haku', lugar de flores vistosas", options: ["Lugar de aguas termales", "Pueblo de los cerros altos", "Deriva de 'Tika haku', lugar de flores vistosas", "Valle escondido en la niebla"], hint: "'Tika' en aymara/quechua significa flor." },
+            { id: 37, q: "¿Qué simboliza la Cruz General ubicada en el Campo Santo del Alto de la Alianza?", a: "El homenaje de los caídos en la Batalla del Alto de la Alianza", options: ["La reincorporación de Tacna", "El inicio de la Guerra del Pacífico", "La paz entre Perú y Chile", "El homenaje de los caídos en la Batalla del Alto de la Alianza"], hint: "Recuerda a los combatientes que perdieron la vida en 1880." },
+            { id: 38, q: "¿Quiénes son los autores de la composición literaria de la cruz de mármol del Alto de la Alianza?", a: "Jorge Basadre Grohmann y José Jiménez Borja", options: ["Federico Barreto y Víctor Ballón", "Jorge Basadre Grohmann y José Jiménez Borja", "Francisco Gonzales Vigil y Gregorio Albarracín", "Enrique López Albújar y Ciro Alegría"], hint: "Uno es el gran historiador de la República." },
+            { id: 39, q: "¿Cómo se denominaba a las mujeres que acompañaron y brindaron apoyo a los soldados peruanos?", a: "Rabonas", options: ["Cantineras", "Heroínas", "Rabonas", "Patricias"], hint: "Nombre popular que recibían por seguir en la retaguardia (cola o rabo) al ejército." },
+            { id: 40, q: "¿Es considerado como el segundo ferrocarril del Perú?", a: "Tacna - Arica", options: ["Lima - Callao", "Arequipa - Puno", "Tacna - Arica", "Huancayo - Huancavelica"], hint: "Conecta a la ciudad heroica con una ciudad vecina del sur." },
+            { id: 41, q: "¿En cuántas provincias está dividido el departamento de Tacna?", a: "En cuatro provincias", options: ["Tres provincias", "Cuatro provincias", "Cinco provincias", "Seis provincias"], hint: "Tacna, Tarata, Candarave y Jorge Basadre." },
+            { id: 42, q: "¿Cuántos distritos existen en la provincia de Tacna?", a: "Existen once distritos", options: ["Ocho distritos", "Diez distritos", "Existen once distritos", "Nueve distritos"], hint: "El último en crearse fue La Yarada-Los Palos." },
+            { id: 43, q: "Provincia creada en abril de 1988, tiene como distritos a Ite, Locumba e Ilabaya.", a: "Provincia Jorge Basadre Grohmann", options: ["Provincia Candarave", "Provincia Tarata", "Provincia Jorge Basadre Grohmann", "Provincia Sama"], hint: "Lleva el nombre del más grande historiador peruano." },
+            { id: 44, q: "¿Distrito que concentra la mayor producción de aceitunas?", a: "La Yarada-Los Palos", options: ["Sama", "La Yarada-Los Palos", "Inclán", "Calana"], hint: "Concentra más del 43% de la producción agrícola departamental." },
+            { id: 45, q: "¿En qué dirección se desplazan los principales ríos de Tacna?", a: "De este a oeste (excepto el Maure)", options: ["De norte a sur", "De este a oeste (excepto el Maure)", "De oeste a este", "De sur a norte"], hint: "Bajan de la cordillera hacia el Océano Pacífico." },
+            { id: 46, q: "¿Dónde se ubican las aguas termales de Putina?", a: "En Ticaco, Tarata", options: ["En Pachía, Tacna", "En Ticaco, Tarata", "En Curibaya, Candarave", "En Ilabaya, Jorge Basadre"], hint: "Están en la provincia andina que fue devuelta en 1925." },
+            { id: 47, q: "¿Cuáles son las principales centrales hidroeléctricas de la región Tacna?", a: "Aricota I y Aricota II", options: ["Mantaro I y II", "Aricota I y Aricota II", "Charcani V", "Machupicchu"], hint: "Llevan el nombre de la laguna ubicada en Candarave." },
+            { id: 48, q: "¿Cuál es la cadena montañosa que atraviesa la región de Tacna?", a: "La cordillera del Barroso", options: ["La cordillera Blanca", "La cordillera de Chila", "La cordillera del Barroso", "La cordillera de Huayhuash"], hint: "Su nombre recuerda a un color terroso o barro." },
+            { id: 49, q: "¿Cuántos volcanes tiene la región de Tacna?", a: "Tiene 64 volcanes", options: ["Tiene 12 volcanes", "Tiene 30 volcanes", "Tiene 64 volcanes", "Tiene 100 volcanes"], hint: "Es la segunda región con mayor cantidad de volcanes después de Arequipa." },
+            { id: 50, q: "¿Cuáles son los volcanes que pasan por la línea fronteriza entre Perú y Chile?", a: "Chupiquiña (Perú) y Tacora (Chile)", options: ["Misti y Chachani", "Tutupaca y Yucamane", "Chupiquiña (Perú) y Tacora (Chile)", "Ubinas y Sabancaya"], hint: "Uno inspiró el nombre de un diario chileno en Tacna." },
+            { id: 51, q: "¿Cuáles son los cerros que rodean a Tacna?", a: "Los cerros Intiorko y Arunta", options: ["Los cerros San Cristóbal y Morro Solar", "Los cerros Intiorko y Arunta", "Los cerros Baúl y Blanco", "Los cerros de la Campana y el Toro"], hint: "En las faldas de uno de ellos se libró la Batalla del Alto de la Alianza." },
+            { id: 52, q: "¿Cuáles son las dos subcuencas que desembocan en la laguna Aricota?", a: "Ríos Callazas y Salado", options: ["Ríos Caplina y Sama", "Ríos Callazas y Salado", "Ríos Locumba e Ilabaya", "Ríos Uchusuma y Maure"], hint: "Son ríos de tipo endorreico en la zona altoandina." },
+            { id: 53, q: "¿Cuáles son los principales moluscos y crustáceos que existen en nuestro mar tacneño?", a: "El Choro, pie de burro, calamar gigante, muy-muy, jaiba", options: ["Conchas negras y langostinos", "El Choro, pie de burro, calamar gigante, muy-muy, jaiba", "Pulpo, ostra, cangrejo violinista", "Erizos, estrellas de mar, choritos"], hint: "Incluye al 'pie de burro' y al 'muy-muy'." },
+            { id: 54, q: "¿Cuáles son los principales peces que encontramos en el mar tacneño?", a: "Anchoveta, bonito, jurel, lenguado, pejesapo...", options: ["Paiche, doncella, dorado", "Trucha, carpa, pejerrey de río", "Anchoveta, bonito, jurel, lenguado, pejesapo...", "Mero, tollo, perico"], hint: "Peces típicos de aguas frías costeras peruanas, como el lenguado y el jurel." },
+            { id: 55, q: "¿En qué provincia del departamento de Tacna se encuentran los humedales de Ite?", a: "En la provincia de Jorge Basadre", options: ["Provincia de Tacna", "Provincia de Tarata", "Provincia de Jorge Basadre", "Provincia de Candarave"], hint: "Es el humedal más grande del Perú." },
+            { id: 56, q: "¿Cuáles son las principales aves que habitan en el litoral de Tacna?", a: "Guanay, gaviota peruana, piquero común, pelícano", options: ["Cóndor, águila, halcón", "Guanay, gaviota peruana, piquero común, pelícano", "Pinguino de Humboldt, zarcillo", "Flamencos, parihuanas, garzas"], hint: "Aves guaneras y típicas de la costa marítima." },
+            { id: 57, q: "Principales lagunas de la región Tacna:", a: "Suches, Aricota y Vilacota", options: ["Titicaca, Arapa, Umayo", "Llanganuco, Parón, Querococha", "Suches, Aricota y Vilacota", "Salinas, Aguada Blanca, Mejía"], hint: "Aricota está en Candarave." },
+            { id: 58, q: "¿Cómo está dividida políticamente la región de Tacna?", a: "Cuatro provincias y 28 distritos", options: ["4 provincias y 20 distritos", "Cuatro provincias y 28 distritos", "3 provincias y 15 distritos", "5 provincias y 30 distritos"], hint: "Son 28 distritos en total." },
+            { id: 59, q: "¿Cómo se llama el aeropuerto de la ciudad de Tacna?", a: "Aeropuerto Internacional Coronel FAP Carlos Ciriani Santa Rosa", options: ["Aeropuerto Internacional Jorge Chávez", "Aeropuerto Internacional Alfredo Rodríguez Ballón", "Aeropuerto Internacional Coronel FAP Carlos Ciriani Santa Rosa", "Aeropuerto Internacional Chacalluta"], hint: "Lleva el nombre de un aviador militar peruano." },
+            { id: 60, q: "¿En qué distrito se localiza el museo Peañas?", a: "En el distrito de Pocollay", options: ["En el distrito de Pachía", "En el distrito de Calana", "En el distrito de Pocollay", "En el cercado de Tacna"], hint: "Es un distrito caracterizado por su buen clima y restaurantes típicos, muy cerca al centro." },
+            { id: 61, q: "¿En qué distrito se ubican los baños termales de Calientes?", a: "En el distrito de Pachía", options: ["En el distrito de Pocollay", "En el distrito de Pachía", "En el distrito de Ticaco", "En el distrito de Calana"], hint: "Está en el mismo distrito que los petroglifos de Miculla." },
+            { id: 62, q: "¿Cuáles son los ríos principales de la provincia de Tarata?", a: "Sama, Susapaya, Ticalaco, Chacavira y Estique", options: ["Caplina, Uchusuma, Maure", "Locumba, Ilabaya, Curibaya", "Sama, Susapaya, Ticalaco, Chacavira y Estique", "Callazas, Salado, Putina"], hint: "Incluye al río Sama y al Ticalaco." },
+            { id: 63, q: "¿Qué fiesta religiosa se celebra el 14 de Setiembre en la provincia Jorge Basadre?", a: "La fiesta del Señor de Locumba", options: ["La fiesta de la Virgen de Copacabana", "La fiesta del Señor de los Milagros", "La fiesta de San Pedro", "La fiesta del Señor de Locumba"], hint: "El santuario recibe a miles de peregrinos, conocido como el Cristo de los Pies Quemados." },
+            { id: 64, q: "¿Qué imagen de la Santísima Virgen se venera como patrona de la Ciudad de Tacna?", a: "La Santísima Virgen del Rosario", options: ["La Virgen de Chapi", "La Virgen del Carmen", "La Santísima Virgen del Rosario", "La Virgen de la Puerta"], hint: "Su fiesta principal es en octubre." },
+            { id: 65, q: "¿Quién es el Patrono de la ciudad de Tacna?", a: "San Pedro", options: ["San Juan Bautista", "San Martín de Porres", "San Pablo", "San Pedro"], hint: "Celebrado el 29 de junio, homenajeado por pescadores." },
+            { id: 66, q: "Vestimenta femenina autóctona, utilizada por las antiguas pobladoras de Tacna:", a: "El anaco o anacu", options: ["La pollera", "El poncho", "El anaco o anacu", "El chullo"], hint: "Es una prenda de una sola pieza, precolombina." },
+            { id: 67, q: "¿En qué distritos se utiliza la vestimenta femenina del Anaco?", a: "Camilaca, Cairani, Ticaco y Tarata", options: ["Pocollay, Calana, Pachía", "Sama, Inclán, Ite", "Camilaca, Cairani, Ticaco y Tarata", "Locumba, Ilabaya, Curibaya"], hint: "Principalmente en distritos andinos de Candarave y Tarata." },
+            { id: 68, q: "¿Qué significan el león y el granado en el escudo de Tacna?", a: "El león, fuerza/garra; el granado, riqueza vegetal", options: ["El león, el sol; el granado, la sangre", "El león, la monarquía; el granado, la agricultura", "El león, fuerza/garra; el granado, riqueza vegetal", "El león, los héroes; el granado, la paz"], hint: "Uno representa la fuerza y el otro la flora local." },
+            { id: 69, q: "¿Qué producto agrícola es conocido como el oro verde?", a: "El orégano", options: ["La aceituna", "La palta", "El orégano", "La alfalfa"], hint: "Hierba aromática que se exporta mucho, típica de la zona andina." },
+            { id: 70, q: "¿Cuáles son las principales expresiones de la gastronomía tradicional tacneña?", a: "El picante a la tacneña, la patasca y el adobo", options: ["Ceviche, lomo saltado, ají de gallina", "Rocoto relleno, chupe de camarones, adobo", "El picante a la tacneña, la patasca y el adobo", "Pachamanca, cuy chactado, chicharrón"], hint: "Su plato bandera lleva mondongo, pata, charqui y mucho ají." },
+            { id: 71, q: "¿Cuáles son los atractivos turísticos de la provincia Jorge Basadre?", a: "Humedales de Ite, Santuario de Locumba, Piedra de Mirave...", options: ["Miculla, Baños de Calientes, Museo Peañas", "Humedales de Ite, Santuario de Locumba, Piedra de Mirave...", "Laguna Aricota, Volcán Yucamane", "Valle de Cinto, Cuevas de Toquepala"], hint: "Incluye el humedal más grande y el santuario del Señor de Locumba." },
+            { id: 72, q: "¿Cuál es la bebida símbolo de Tacna?", a: "El Tacna Sour", options: ["El Pisco Sour", "La Chicha de Jora", "El Tacna Sour", "El Macerado de Ciruela"], hint: "Combina Pisco Sour con macerado de damasco." },
+            { id: 73, q: "¿Cuál es el río encauzado bajo la Alameda Bolognesi en su paso por la ciudad de Tacna?", a: "El río Caplina", options: ["El río Sama", "El río Uchusuma", "El río Caplina", "El río Locumba"], hint: "Es el río que cruza la ciudad de Tacna." },
+            { id: 74, q: "Último distrito creado en la provincia de Tacna:", a: "La Yarada-Los Palos", options: ["Gregorio Albarracín", "Ciudad Nueva", "Alto de la Alianza", "La Yarada-Los Palos"], hint: "Es famoso por su alta producción de aceituna." },
+            { id: 75, q: "Especie de flora, endémica del departamento de Tacna y categorizada como vulnerable:", a: "La especie 'Siempre Viva'", options: ["La Cantuta", "La Puya Raimondi", "La especie 'Siempre Viva'", "El Molle"], hint: "Su nombre científico es Tillandsia werdermanni." },
+            { id: 76, q: "Ave no voladora de gran tamaño que habita en el altiplano tacneño en peligro de extinción:", a: "El suri o avestruz andino", options: ["El cóndor andino", "El ñandú", "El pingüino de Humboldt", "El suri o avestruz andino"], hint: "Se parece a un avestruz pero vive en los Andes." },
+            { id: 77, q: "¿Con qué nombre se le conoce al mamífero ciervo andino?", a: "Taruka", options: ["Vicuña", "Guanaco", "Puma", "Taruka"], hint: "Es un cérvido nativo de las alturas." },
+            { id: 78, q: "Nombre del ecosistema andino con vegetación herbácea, sobre suelos planos con agua:", a: "Bofedal", options: ["Páramo", "Jalca", "Bofedal", "Lomas"], hint: "Zonas húmedas altoandinas vitales para el pastoreo." },
+            { id: 79, q: "Ante la escasez hídrica, ¿cuáles son los reservorios del departamento de Tacna?", a: "Paucarani, Casiri, Condorpico", options: ["Pasto Grande, Aguada Blanca", "Paucarani, Casiri, Condorpico", "San Lorenzo, Poechos", "Gallito Ciego, Tinajones"], hint: "El de mayor capacidad es Paucarani." },
+            { id: 80, q: "En el mes de julio es costumbre usar la escarapela en el pecho, y en agosto usamos:", a: "Buganvilla o granado", options: ["Cinta roja y blanca", "Buganvilla o granado", "Medalla de la ciudad", "Flor de Cantuta"], hint: "Son flores emblemáticas que representan el amor a la ciudad heroica." }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let userAnswers = new Array(examData.length).fill(null); // Track selected answers
+        
+        let timerInterval;
+        let timeElapsed = 0; // in seconds
+        
+        // DOM Elements
+        const introScreen = document.getElementById('intro-screen');
+        const examScreen = document.getElementById('exam-screen');
+        const resultsScreen = document.getElementById('results-screen');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const hintText = document.getElementById('hint-text');
+        const currentQNum = document.getElementById('current-q-num');
+        const progressBar = document.getElementById('progress-bar');
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+        const questionGrid = document.getElementById('question-grid');
+        const timeDisplay = document.getElementById('time-display');
+
+        
+        function requestFullscreen() {
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(err => console.log("Error intentando pantalla completa:", err));
+            } else if (elem.webkitRequestFullscreen) { /* Safari */
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) { /* IE11 */
+                elem.msRequestFullscreen();
+            }
+        }
+
+        function exitFullscreen() {
+            if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            }
+        }
+
+        function startExam() {
+            // Trigger fullscreen on user interaction
+            requestFullscreen();
+
+            // Shuffle options for all questions once at start
+            examData.forEach(q => {
+                // Ensure options are shuffled but the correct answer is intact
+                q.shuffledOptions = [...q.options].sort(() => Math.random() - 0.5);
+            });
+
+            introScreen.classList.add('hidden');
+            examScreen.classList.remove('hidden');
+            
+            buildNavigatorGrid();
+            loadQuestion(0);
+            startTimer();
+        }
+
+        function startTimer() {
+            timeElapsed = 0;
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                timeElapsed++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const hrs = Math.floor(timeElapsed / 3600);
+            const mins = Math.floor((timeElapsed % 3600) / 60);
+            const secs = timeElapsed % 60;
+            
+            let timeStr = "";
+            if(hrs > 0) timeStr += `${hrs.toString().padStart(2, '0')}:`;
+            timeStr += `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            
+            timeDisplay.textContent = timeStr;
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}m ${secs}s`;
+        }
+
+        
+        function buildNavigatorGrid() {
+            questionGrid.innerHTML = '';
+            for (let i = 0; i < examData.length; i++) {
+                const btn = document.createElement('button');
+                btn.id = `nav-btn-${i}`;
+                btn.className = `w-full aspect-square rounded-lg font-bold text-sm transition-colors border ${
+                    userAnswers[i] ? 'bg-blue-100 border-blue-300 text-blue-700' : 'bg-white border-slate-200 text-slate-500 hover:bg-slate-50'
+                }`;
+                btn.textContent = i + 1;
+                btn.onclick = () => loadQuestion(i);
+                questionGrid.appendChild(btn);
+            }
+        }
+
+        function updateNavigatorUI() {
+            for (let i = 0; i < examData.length; i++) {
+                const btn = document.getElementById(`nav-btn-${i}`);
+                if (i === currentQuestionIndex) {
+                    btn.className = 'w-full aspect-square rounded-lg font-bold text-sm transition-colors bg-blue-600 text-white shadow-md ring-2 ring-blue-300';
+                } else if (userAnswers[i] !== null) {
+                    btn.className = 'w-full aspect-square rounded-lg font-bold text-sm transition-colors bg-blue-100 border-blue-300 text-blue-700 hover:bg-blue-200 border';
+                } else {
+                    btn.className = 'w-full aspect-square rounded-lg font-bold text-sm transition-colors bg-white border-slate-200 text-slate-500 hover:bg-slate-50 border';
+                }
+            }
+        }
+
+        function loadQuestion(index) {
+            currentQuestionIndex = index;
+            const q = examData[index];
+            
+            // Re-trigger animation
+            const container = document.getElementById('question-container');
+            container.classList.remove('fade-in');
+            void container.offsetWidth; // trigger reflow
+            container.classList.add('fade-in');
+
+            // Set Content
+            currentQNum.textContent = index + 1;
+            questionText.textContent = `${index + 1}. ${q.q}`;
+            
+            // Progress bar
+            const progress = ((index) / (examData.length - 1)) * 100;
+            progressBar.style.width = `${progress}%`;
+
+            // Reset Hint
+            hintText.classList.add('hidden');
+            hintText.textContent = `Pista: ${q.hint}`;
+
+            // Render Options
+            optionsContainer.innerHTML = '';
+            q.shuffledOptions.forEach((opt, optIndex) => {
+                const optionId = `q${index}-opt${optIndex}`;
+                const isSelected = userAnswers[index] === opt;
+                
+                const label = document.createElement('label');
+                label.className = 'option-label block relative cursor-pointer group';
+                
+                label.innerHTML = `
+                    <input type="radio" name="question${index}" value="${opt}" class="peer sr-only" ${isSelected ? 'checked' : ''} onchange="selectOption('${opt.replace(/'/g, "\\'")}')">
+                    <div class="p-4 rounded-xl border-2 border-slate-200 bg-white group-hover:border-blue-300 transition-colors flex items-center gap-4">
+                        <div class="w-6 h-6 rounded-full border-2 border-slate-300 flex items-center justify-center peer-checked:border-blue-500 peer-checked:bg-blue-500 transition-colors">
+                            <div class="w-2.5 h-2.5 rounded-full bg-white opacity-0 ${isSelected ? 'opacity-100' : ''}"></div>
+                        </div>
+                        <span class="text-slate-700 font-medium">${opt}</span>
+                    </div>
+                `;
+                optionsContainer.appendChild(label);
+            });
+
+            // Update Nav Buttons
+            btnPrev.disabled = index === 0;
+            if (index === examData.length - 1) {
+                btnNext.innerHTML = 'Finalizar <i class="fas fa-check"></i>';
+                btnNext.classList.replace('bg-blue-600', 'bg-green-500');
+                btnNext.classList.replace('hover:bg-blue-700', 'hover:bg-green-600');
+                btnNext.onclick = confirmSubmit;
+            } else {
+                btnNext.innerHTML = 'Siguiente <i class="fas fa-chevron-right"></i>';
+                btnNext.classList.replace('bg-green-500', 'bg-blue-600');
+                btnNext.classList.replace('hover:bg-green-600', 'hover:bg-blue-700');
+                btnNext.onclick = () => changeQuestion(1);
+            }
+
+            updateNavigatorUI();
+        }
+
+        
+        function selectOption(value) {
+            userAnswers[currentQuestionIndex] = value;
+            updateNavigatorUI(); // update mini grid color
+            
+            // visually update the radio buttons circle inner dot in vanilla JS
+            const radios = document.querySelectorAll(`input[name="question${currentQuestionIndex}"]`);
+            radios.forEach(radio => {
+                const dot = radio.nextElementSibling.querySelector('.opacity-100, .opacity-0');
+                if(radio.checked) {
+                    dot.classList.remove('opacity-0');
+                    dot.classList.add('opacity-100');
+                    radio.nextElementSibling.querySelector('.w-6').classList.add('border-blue-500', 'bg-blue-500');
+                    radio.nextElementSibling.querySelector('.w-6').classList.remove('border-slate-300');
+                } else {
+                    dot.classList.add('opacity-0');
+                    dot.classList.remove('opacity-100');
+                    radio.nextElementSibling.querySelector('.w-6').classList.remove('border-blue-500', 'bg-blue-500');
+                    radio.nextElementSibling.querySelector('.w-6').classList.add('border-slate-300');
+                }
+            });
+        }
+
+        function changeQuestion(step) {
+            const newIndex = currentQuestionIndex + step;
+            if (newIndex >= 0 && newIndex < examData.length) {
+                loadQuestion(newIndex);
+            }
+        }
+
+        function toggleHint() {
+            hintText.classList.toggle('hidden');
+        }
+
+        function confirmSubmit() {
+            const unanswered = userAnswers.filter(a => a === null).length;
+            
+            if (unanswered > 0) {
+                Swal.fire({
+                    title: '¿Estás seguro?',
+                    text: `Aún tienes ${unanswered} pregunta(s) sin responder.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3b82f6',
+                    cancelButtonColor: '#ef4444',
+                    confirmButtonText: 'Sí, finalizar examen',
+                    cancelButtonText: 'Revisar'
+                }).then((result) => {
+                    if (result.isConfirmed) finishExam();
+                });
+            } else {
+                Swal.fire({
+                    title: '¡Buen trabajo!',
+                    text: "Has respondido todas las preguntas.",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#22c55e',
+                    cancelButtonColor: '#64748b',
+                    confirmButtonText: 'Finalizar y ver nota',
+                    cancelButtonText: 'Volver al examen'
+                }).then((result) => {
+                    if (result.isConfirmed) finishExam();
+                });
+            }
+        }
+
+
+        function finishExam() {
+            clearInterval(timerInterval);
+            exitFullscreen();
+
+            // Calculate Score
+            let correctCount = 0;
+            examData.forEach((q, index) => {
+                if (userAnswers[index] === q.a) correctCount++;
+            });
+
+            // Vigesimal System (0-20)
+            const grade20 = ((correctCount / examData.length) * 20).toFixed(1);
+            
+            // Switch UI
+            examScreen.classList.add('hidden');
+            resultsScreen.classList.remove('hidden');
+
+            // Populate Results
+            document.getElementById('result-correct').textContent = `${correctCount}/${examData.length}`;
+            document.getElementById('result-time').textContent = formatTime(timeElapsed);
+            
+            const gradeEl = document.getElementById('result-grade');
+            gradeEl.textContent = grade20;
+            
+            // Color code grade
+            if(grade20 >= 11) {
+                gradeEl.className = "text-4xl font-black text-green-600 mt-1";
+                if(grade20 >= 14) triggerConfetti();
+            } else {
+                gradeEl.className = "text-4xl font-black text-red-600 mt-1";
+            }
+
+            buildReview();
+        }
+
+        function buildReview() {
+            const container = document.getElementById('review-container');
+            container.innerHTML = '';
+
+            examData.forEach((q, index) => {
+                const userAnswer = userAnswers[index];
+                const isCorrect = userAnswer === q.a;
+                const isSkipped = userAnswer === null;
+
+                const card = document.createElement('div');
+                card.className = `p-5 rounded-xl border-l-4 ${
+                    isCorrect ? 'bg-green-50 border-green-500' : 
+                    isSkipped ? 'bg-yellow-50 border-yellow-500' : 'bg-red-50 border-red-500'
+                }`;
+
+                let html = `
+                    <div class="flex items-start gap-3">
+                        <div class="mt-1">
+                            ${isCorrect ? '<i class="fas fa-check-circle text-green-500 text-xl"></i>' : 
+                              isSkipped ? '<i class="fas fa-minus-circle text-yellow-500 text-xl"></i>' : '<i class="fas fa-times-circle text-red-500 text-xl"></i>'}
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-slate-800 mb-2">${index + 1}. ${q.q}</h4>
+                `;
+
+                if (!isCorrect) {
+                    html += `
+                            <p class="text-sm text-slate-600 mb-1">
+                                <span class="font-semibold">Tu respuesta:</span> 
+                                <span class="${isSkipped ? 'text-yellow-600 italic' : 'text-red-600 line-through'}">${isSkipped ? 'No respondida' : userAnswer}</span>
+                            </p>
+                    `;
+                }
+                
+                html += `
+                            <p class="text-sm text-slate-600">
+                                <span class="font-semibold text-green-700">Respuesta correcta:</span> 
+                                <span class="text-green-700 font-medium">${q.a}</span>
+                            </p>
+                        </div>
+                    </div>
+                `;
+
+                card.innerHTML = html;
+                container.appendChild(card);
+            });
+        }
+
+        function triggerConfetti() {
+            const duration = 3 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+            function randomInRange(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                const particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount,
+                    origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }
+                }));
+                confetti(Object.assign({}, defaults, { particleCount,
+                    origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }
+                }));
+            }, 250);
+        }
+
+    </script>
+</body>
+</html>
